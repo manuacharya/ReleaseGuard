@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.sqlite3*
+reports/
+.env
+.env.*
+.streamlit/secrets.toml

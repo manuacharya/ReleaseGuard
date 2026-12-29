@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "example-release"
+version = "1.2.0"
+description = "Synthetic healthy package"
+requires-python = ">=3.12"
+readme = "README.md"
+dependencies = ["example-core==2.1"]

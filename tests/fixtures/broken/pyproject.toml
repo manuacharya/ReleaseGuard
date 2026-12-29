@@ -1,0 +1,6 @@
+[project]
+name = "invalid name"
+version = "$version"
+requires-python = "invalid"
+readme = "MISSING.md"
+dependencies = ["example-core=>3"]
