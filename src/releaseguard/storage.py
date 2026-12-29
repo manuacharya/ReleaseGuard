@@ -99,6 +99,7 @@ class Storage:
                 SELECT id, repository_id, created_at,
                     json_extract(snapshot, '$.readiness.state') AS readiness,
                     json_extract(snapshot, '$.audit.status') AS audit_status,
+                    json_extract(snapshot, '$.audit.mode') AS audit_mode,
                     json_array_length(snapshot, '$.findings') AS finding_count
                 FROM scans WHERE repository_id = ?
                 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?

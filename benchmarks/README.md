@@ -11,3 +11,5 @@ The harness launches one Python process for each of three shipped fixtures and m
 The synthetic environment is deterministic. No project code was run and no advisory service was contacted. Resolved versions remain unknown because ReleaseGuard did not run a resolver. The fixture named `healthy` passes static checks, with simulated audit coverage leaving release readiness at Insufficient Evidence.
 
 [Measured results](results.json)
+
+During the five-page Chrome verification, a point-in-time Linux RSS sample showed approximately 63 MiB for the local API and 185 MiB for Streamlit, or 248 MiB combined. This sample excludes Chrome and is distinct from the isolated scanner peak RSS in the benchmark. The full development and dashboard virtual environment occupied approximately 634 MiB on disk.

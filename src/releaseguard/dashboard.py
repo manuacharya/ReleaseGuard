@@ -3,7 +3,7 @@
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -51,6 +51,8 @@ PAGES = (
 CSS = """
 <style>
 [data-testid="stAppViewContainer"], [data-testid="stHeader"] {background: #0B0F19;}
+[data-testid="stAppDeployButton"] {display: none;}
+[data-testid="stBaseButton-primary"] {color: #0B0F19; font-weight: 650;}
 [data-testid="stSidebar"] {background: #101827; border-right: 1px solid #263449; min-width: 267px;}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .78rem;}
 [data-testid="stSidebar"] [role="radiogroup"] {gap: .35rem;}
@@ -77,7 +79,10 @@ CSS = """
 .rg-kpi b {display: block; color: var(--tone); font-size: 1.78rem; line-height: 1.25;
     font-variant-numeric: tabular-nums; margin: .27rem 0 .05rem; overflow-wrap: anywhere;}
 .rg-logo {width: 100%; max-width: 222px; height: auto; margin: .35rem 0 .75rem;}
-.rg-finding {padding: .55rem .75rem; border-left: 3px solid var(--tone); background: #182235;}
+.rg-check {border-bottom: 1px solid #2A3953; padding: .55rem .1rem;}
+.rg-check strong {color: #F8FAFC;}
+.rg-check b {float: right; color: var(--tone); font-size: .82rem; margin-left: .6rem;}
+.rg-check div {color: #b7c5d8; font-size: .84rem; margin-top: .22rem; clear: both;}
 [data-testid="stDataFrame"], [data-testid="stExpander"] {border-radius: .45rem;}
 h2 {letter-spacing: -.025em;}
 </style>
@@ -165,18 +170,32 @@ def findings_table(items: list[dict]) -> None:
 
 def trend(history: list[dict]) -> go.Figure:
     chronological = history[::-1]
-    return go.Figure(
+    times = [item["created_at"] for item in chronological]
+    figure = go.Figure(
         go.Scatter(
-            x=[item["created_at"] for item in chronological],
+            x=times,
             y=[item["finding_count"] for item in chronological],
+            customdata=[timestamp(value) for value in times],
             mode="lines+markers",
             line={"color": COLORS["blue"], "width": 3},
             marker={"size": 8},
             fill="tozeroy",
             fillcolor="rgba(56,189,248,.11)",
-            hovertemplate="%{x}<br>%{y} findings<extra></extra>",
+            hovertemplate="%{customdata}<br>%{y} findings<extra></extra>",
         )
     ).update_yaxes(rangemode="tozero", title="Findings", dtick=1)
+    if 0 < len(times) <= 6:
+        dates = [datetime.fromisoformat(value) for value in times]
+        padding = max((dates[-1] - dates[0]) * 0.11, timedelta(milliseconds=180))
+        figure.update_xaxes(
+            range=[dates[0] - padding, dates[-1] + padding],
+            tickmode="array",
+            tickvals=times,
+            ticktext=[
+                datetime.fromisoformat(value).strftime("%d %b · %H:%M:%S") for value in times
+            ],
+        )
+    return figure
 
 
 def readiness_card(snapshot: dict) -> None:
@@ -230,7 +249,7 @@ def overview(snapshot: dict, history: list[dict]) -> None:
     findings_table(findings[:4])
 
 
-def graph_plot(graph: dict) -> go.Figure:
+def graph_plot(graph: dict) -> tuple[go.Figure, list[str]]:
     network = nx.DiGraph()
     network.add_node(ROOT)
     packages = {item["name"]: item for item in graph["packages"]}
@@ -272,7 +291,10 @@ def graph_plot(graph: dict) -> go.Figure:
             x=[position[name][0] for name in selected],
             y=[position[name][1] for name in selected],
             mode="markers+text",
-            text=["Project" if name == ROOT else name for name in selected],
+            text=[
+                "Project" if name == ROOT else name if len(name) <= 30 else f"{name[:27]}…"
+                for name in selected
+            ],
             textposition="top center",
             marker={
                 "size": [20 if name == focus else 13 for name in selected],
@@ -280,16 +302,15 @@ def graph_plot(graph: dict) -> go.Figure:
                     COLORS["purple"] if name == focus else COLORS["blue"] for name in selected
                 ],
             },
-            hovertemplate="%{text}<extra></extra>",
+            customdata=["Project root" if name == ROOT else name for name in selected],
+            hovertemplate="%{customdata}<extra></extra>",
         )
     )
-    if edge_details:
-        with st.expander("Directed relationships"):
-            st.text("\n".join(edge_details))
-    return figure.update_xaxes(visible=False, range=[-1.25, 1.25]).update_yaxes(
+    figure.update_xaxes(visible=False, range=[-1.7, 1.7]).update_yaxes(
         visible=False,
-        range=[-1.25, 1.25],
+        range=[-1.3, 1.3],
     )
+    return figure, edge_details
 
 
 def dependencies(snapshot: dict) -> None:
@@ -334,7 +355,11 @@ def dependencies(snapshot: dict) -> None:
     left, right = st.columns(2)
     with left:
         st.subheader("Dependency graph")
-        chart(graph_plot(graph), 350)
+        figure, edges = graph_plot(graph)
+        chart(figure, 295)
+        if edges:
+            with st.expander("Directed relationships"):
+                st.text("\n".join(edges))
     with right:
         st.subheader("Dependency findings")
         findings_table(
@@ -399,15 +424,14 @@ def readiness(snapshot: dict) -> None:
     left, right = st.columns([1.15, 1])
     with left:
         st.subheader("Release checklist")
-        st.dataframe(
-            [
-                {"Check": row["label"], "Result": row["state"], "Evidence": row["detail"]}
-                for row in checks
-            ],
-            hide_index=True,
-            width="stretch",
-            height=min(440, 38 + 35 * len(checks)),
+        tones = {"Passed": COLORS["green"], "Attention": COLORS["amber"], "Unknown": COLORS["blue"]}
+        rows = "".join(
+            f'<div class="rg-check" style="--tone:{tones[row["state"]]}">'
+            f"<strong>{escape(row['label'])}</strong><b>{escape(row['state'])}</b>"
+            f"<div>{escape(row['detail'])}</div></div>"
+            for row in checks
         )
+        st.markdown(rows, unsafe_allow_html=True)
     with right:
         st.subheader("Prioritized recommendations")
         findings_table(snapshot["findings"])
@@ -422,6 +446,11 @@ def history_page(history: list[dict], scan_id: str) -> None:
             {
                 "Time": timestamp(item["created_at"]),
                 "Readiness": item["readiness"],
+                "Mode": {
+                    "off": "Static checks",
+                    "simulation": "Offline simulation",
+                    "live": "Live audit",
+                }[item["audit_mode"]],
                 "Audit": AUDIT_STATES[item["audit_status"]],
                 "Findings": item["finding_count"],
             }

@@ -59,6 +59,7 @@ class HistoryEntry(BaseModel):
     created_at: str
     readiness: str
     audit_status: str
+    audit_mode: AuditMode
     finding_count: int
 
 

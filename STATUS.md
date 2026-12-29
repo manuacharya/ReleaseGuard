@@ -9,3 +9,4 @@
 - v0.7.0 — Expose the scanner through a loopback API with snapshot history
 - v0.8.0 — Build the branded five-page dashboard with scan controls and report downloads
 - v0.9.0 — Verify package and scanner behavior in CI and record synthetic benchmarks
+- v1.0.0 — Publish release documentation and verify the packaged application locally
