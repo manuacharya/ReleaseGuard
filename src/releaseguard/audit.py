@@ -54,6 +54,8 @@ DEMO_CATALOG = {
         FictionalAdvisory("SIM-RG-001", (">=1,<1.2", ">=2,<2.1"), ("1.2", "2.1")),
     ),
     "example-core": (),
+    "releaseguard-fixture-helper": (),
+    "releaseguard-fixture-shared": (),
 }
 LIVE_SOURCE = "PyPI Advisory Database via pip-audit"
 

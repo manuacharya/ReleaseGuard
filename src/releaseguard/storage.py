@@ -48,12 +48,12 @@ class Storage:
             ).fetchone()
         return dict(row)
 
-    def repositories(self, limit: int, offset: int) -> list[dict]:
+    def repositories(self, roots: tuple[Path, ...], limit: int, offset: int) -> list[dict]:
+        conditions = " OR ".join("(path = ? OR instr(path, ?) = 1)" for _ in roots)
+        arguments = [part for root in roots for part in (root.as_posix(), f"{root.as_posix()}/")]
+        query = f"SELECT id, path, name FROM repositories WHERE {conditions} ORDER BY name, id LIMIT ? OFFSET ?"
         with self.connect() as connection:
-            rows = connection.execute(
-                "SELECT id, path, name FROM repositories ORDER BY name, id LIMIT ? OFFSET ?",
-                (limit, offset),
-            )
+            rows = connection.execute(query, (*arguments, limit, offset))
             return [dict(row) for row in rows]
 
     def repository(self, identifier: str) -> dict | None:

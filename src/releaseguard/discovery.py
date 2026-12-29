@@ -57,6 +57,14 @@ def open_root(path: Path) -> int:
     return fd
 
 
+def _nested_repository(fd: int) -> bool:
+    try:
+        os.stat(".git", dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    return True
+
+
 DEFAULT_LIMITS = ScanLimits()
 
 
@@ -79,6 +87,11 @@ def discover(root: Path, limits: ScanLimits = DEFAULT_LIMITS) -> Inventory:
         for entry in sorted(batch, key=lambda item: item.name):
             relative = f"{parent}/{entry.name}" if parent else entry.name
             try:
+                relative.encode("utf-8")
+            except UnicodeEncodeError:
+                inventory.limited = True
+                continue
+            try:
                 info = entry.stat(follow_symlinks=False)
             except OSError:
                 inventory.skipped.append(relative)
@@ -94,8 +107,6 @@ def discover(root: Path, limits: ScanLimits = DEFAULT_LIMITS) -> Inventory:
                     inventory.artifacts.append(relative)
                 if entry.name in SKIP_DIRS:
                     continue
-                if entry.name in {"test", "tests"}:
-                    inventory.tests.append(relative)
                 if depth >= limits.max_depth:
                     inventory.limited = True
                     continue
@@ -105,7 +116,12 @@ def discover(root: Path, limits: ScanLimits = DEFAULT_LIMITS) -> Inventory:
                     inventory.skipped.append(relative)
                     continue
                 try:
-                    walk(child, relative, depth + 1)
+                    if not _nested_repository(child):
+                        if entry.name in {"test", "tests"}:
+                            inventory.tests.append(relative)
+                        walk(child, relative, depth + 1)
+                except OSError:
+                    inventory.skipped.append(relative)
                 finally:
                     os.close(child)
             elif stat.S_ISREG(info.st_mode) and _supported(relative, entry.name):
@@ -144,12 +160,17 @@ def read_bytes(root: Path, relative: str, limit: int) -> bytes:
     path = PurePosixPath(relative)
     if path.is_absolute() or ".." in path.parts or not path.parts:
         raise ValueError("Expected a repository-relative file")
+    is_index = path.as_posix() == ".git/index"
+    if not is_index and any(part in SKIP_DIRS for part in path.parts[:-1]):
+        raise ValueError("File is inside an excluded directory")
     fd = open_root(root)
     try:
         for part in path.parts[:-1]:
             child = os.open(part, DIRECTORY_FLAGS, dir_fd=fd)
             os.close(fd)
             fd = child
+            if not is_index and _nested_repository(fd):
+                raise ValueError("File belongs to a nested repository")
         file_fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
         with os.fdopen(file_fd, "rb") as stream:
             info = os.fstat(stream.fileno())

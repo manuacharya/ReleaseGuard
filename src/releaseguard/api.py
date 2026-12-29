@@ -86,6 +86,7 @@ def create_app(
     if not roots:
         raise ValueError("At least one authorized root is required")
     roots = tuple(_directory(root) for root in roots)
+    db = db.resolve()
     store = Storage(db)
     app = FastAPI(title="ReleaseGuard", description="Local release intelligence API")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
@@ -100,7 +101,12 @@ def create_app(
         ):
             raise HTTPException(403, "Repository is outside the authorized roots")
         try:
-            return _directory(path)
+            directory = _directory(path)
+            if db.is_relative_to(directory):
+                raise HTTPException(
+                    422, "Choose a repository outside the scan history database location"
+                )
+            return directory
         except (ValueError, OSError) as exc:
             raise HTTPException(
                 422, "Repository must be a readable directory without symlinks"
@@ -127,11 +133,7 @@ def create_app(
 
     @app.get("/repositories", response_model=list[Repository])
     def repositories(limit: Limit = 50, offset: Offset = 0):
-        return [
-            item
-            for item in store.repositories(limit, offset)
-            if any(Path(item["path"]).is_relative_to(root) for root in roots)
-        ]
+        return store.repositories(roots, limit, offset)
 
     @app.post("/repositories", response_model=Repository, status_code=201)
     def register(body: RepositoryInput):

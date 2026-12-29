@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from packaging.markers import InvalidMarker
 from packaging.requirements import InvalidRequirement, Requirement
-from packaging.utils import canonicalize_name
+from packaging.utils import InvalidName, canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from .discovery import DEFAULT_LIMITS, Inventory, ScanLimits, read_file
@@ -32,6 +32,7 @@ class Declaration:
     marker: str | None
     extras: tuple[str, ...]
     constraint: bool = False
+    direct_reference: bool = False
 
 
 @dataclass
@@ -47,9 +48,16 @@ def installed_distributions() -> dict[str, Installed]:
         name = dist.metadata.get("Name")
         if not name:
             continue
-        key = canonicalize_name(name)
+        try:
+            key = canonicalize_name(name, validate=True)
+        except InvalidName:
+            continue
         if key not in result:
-            result[key] = Installed(dist.version, tuple(dist.requires or ()))
+            try:
+                version = str(Version(dist.version)) if dist.version else None
+            except InvalidVersion:
+                version = None
+            result[key] = Installed(version, tuple(dist.requires or ()))
     return result
 
 
@@ -124,19 +132,6 @@ def analyze_dependencies(
             )
             return
         name = canonicalize_name(request.name)
-        if request.url:
-            result.findings.append(
-                _finding(
-                    "DEP_UNSUPPORTED",
-                    "medium",
-                    source,
-                    "Direct URL dependency was left unresolved.",
-                    "Verify and record its version through a trusted environment or lockfile.",
-                    name,
-                    f"{name} uses a direct URL",
-                )
-            )
-            return
         try:
             enabled = (not group or group in groups) and (
                 request.marker is None or request.marker.evaluate({"extra": group})
@@ -162,8 +157,22 @@ def analyze_dependencies(
             "present" if request.marker else None,
             tuple(sorted(request.extras)),
             constraint,
+            bool(request.url),
         )
         result.declared.append(item)
+        if request.url:
+            result.findings.append(
+                _finding(
+                    "DEP_UNSUPPORTED",
+                    "medium",
+                    source,
+                    "Direct URL dependency was left unresolved.",
+                    "Verify and record its version through a trusted environment or lockfile.",
+                    name,
+                    f"{name} uses a direct URL",
+                )
+            )
+            return
         signature = (
             name,
             group,
@@ -228,7 +237,13 @@ def analyze_dependencies(
             sections = {"": project.get("dependencies", [])}
             optional = project.get("optional-dependencies", {})
             if isinstance(optional, dict):
-                sections.update({name: value for name, value in optional.items() if name})
+                for name, value in optional.items():
+                    try:
+                        canonicalize_name(name, validate=True)
+                    except InvalidName:
+                        add(None, "pyproject.toml", "", 0)
+                    else:
+                        sections[name] = value
             for group, entries in sections.items():
                 if not isinstance(entries, list):
                     add(None, "pyproject.toml", group, 0)
@@ -268,12 +283,12 @@ def analyze_dependencies(
                 if not raw or raw.startswith("#"):
                     continue
                 include = re.fullmatch(
-                    r"(--requirement|--constraint|-r|-c)(?:[=\s]+)?(.+)",
+                    r"(?:(--requirement|--constraint)(?:=|\s+)|(-r|-c)\s*)(.+)",
                     raw,
                 )
                 if include:
                     try:
-                        parts = shlex.split(include[2])
+                        parts = shlex.split(include[3])
                     except ValueError:
                         parts = []
                     part = PurePosixPath(parts[0]) if len(parts) == 1 else PurePosixPath(".")
@@ -289,7 +304,8 @@ def analyze_dependencies(
                     else:
                         target = (PurePosixPath(source).parent / part).as_posix()
                         read_requirements(
-                            target, constraint or include[1] in {"-c", "--constraint"}
+                            target,
+                            constraint or (include[1] or include[2]) in {"-c", "--constraint"},
                         )
                     continue
                 raw = re.split(r"\s+--hash(?:=|\s)", raw, maxsplit=1)[0].strip()

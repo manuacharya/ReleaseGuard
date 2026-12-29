@@ -256,7 +256,19 @@ def validate(
 
     workflows = [name for name in inventory.files if name.startswith(".github/workflows/")]
     checks = set()
+    workflow_budget = 4 * 1024 * 1024
     for workflow in workflows:
+        workflow_budget -= inventory.files[workflow]
+        if workflow_budget < 0:
+            add(
+                "CI_SCAN_LIMIT",
+                "medium",
+                ".github/workflows",
+                "Workflow byte budget reached",
+                "Some workflows could not be inspected.",
+                "Review remaining workflows manually.",
+            )
+            break
         try:
             data = yaml.load(
                 read_file(root, workflow, limits.max_file_bytes), Loader=yaml.BaseLoader
@@ -264,13 +276,19 @@ def validate(
             jobs = data.get("jobs") if isinstance(data, dict) else None
             if not isinstance(jobs, dict) or not jobs or "on" not in data:
                 raise ValueError
-            for job in jobs.values():
+            seen_steps = set()
+            for job in {id(job): job for job in jobs.values()}.values():
                 if not isinstance(job, dict):
                     raise ValueError
-                steps = job.get("steps", [])
+                if "steps" not in job:
+                    continue
+                steps = job["steps"]
+                if id(steps) in seen_steps:
+                    continue
                 if not isinstance(steps, list) or any(not isinstance(step, dict) for step in steps):
                     raise ValueError
-                for step in steps:
+                seen_steps.add(id(steps))
+                for step in {id(step): step for step in steps}.values():
                     run = step.get("run")
                     if isinstance(run, str):
                         checks.update(

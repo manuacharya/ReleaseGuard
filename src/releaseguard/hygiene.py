@@ -151,9 +151,11 @@ def inspect_hygiene(
     tracked_artifacts = set()
     for path in tracked or ():
         parts = path.decode(errors="surrogateescape").split("/")
-        for position, part in enumerate(parts):
+        for position, part in enumerate(parts[:-1]):
             if part in ARTIFACTS:
-                tracked_artifacts.add("/".join(parts[: position + 1]))
+                tracked_artifacts.add(
+                    "/".join(parts[: position + 1]).encode(errors="replace").decode()
+                )
                 break
     artifacts = (
         tracked_artifacts if inventory.has_git and tracked is not None else inventory.artifacts

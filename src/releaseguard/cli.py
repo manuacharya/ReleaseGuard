@@ -9,7 +9,7 @@ from pathlib import Path
 import uvicorn
 
 from .api import create_app
-from .dependencies import Installed
+from .demo import DEMO_ENVIRONMENTS
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -17,7 +17,8 @@ def main(argv: list[str] | None = None) -> None:
     subcommands = parser.add_subparsers(dest="command", required=True)
     serve = subcommands.add_parser("serve", help="Start the local REST API")
     serve.add_argument("--root", required=True, action="append", type=Path)
-    serve.add_argument("--db", type=Path, default=Path("releaseguard.sqlite3"))
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+    serve.add_argument("--db", type=Path, default=state / "releaseguard" / "history.sqlite3")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--allow-live-audit", action="store_true")
     serve.add_argument(
@@ -35,11 +36,8 @@ def main(argv: list[str] | None = None) -> None:
                 demo = args.demo_root.absolute()
                 if ".." in demo.parts or not any(demo.is_relative_to(root) for root in roots):
                     raise ValueError("Demo root must be within an authorized root")
-                examples = {
-                    demo / "healthy": {"example-core": Installed("2.1")},
-                    demo / "broken": {},
-                    demo / "simulated": {"releaseguard-fixture-risk": Installed("2.0")},
-                }
+                examples = {demo / name: versions for name, versions in DEMO_ENVIRONMENTS.items()}
+            args.db.parent.mkdir(parents=True, exist_ok=True)
             app = create_app(
                 args.db,
                 roots,

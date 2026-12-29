@@ -29,3 +29,16 @@ def test_requirements_includes_markers_and_conflicts(tmp_path):
     assert not any(item.rule == "DEP_MISSING" for item in result.findings)
     assert not next(item for item in result.declared if item.name == "never").active
     assert "https://" not in repr(result)
+
+
+def test_direct_reference_visible_without_url(tmp_path):
+    from releaseguard.graph import build_graph
+
+    (tmp_path / "requirements.txt").write_text(
+        "demo @ https://example.invalid/synthetic-secret\n",
+    )
+    result = analyze_dependencies(tmp_path, discover(tmp_path), {})
+    graph = build_graph(result)
+    assert graph.packages[0].declared == ("Direct URL",)
+    assert graph.unresolved == ["demo (direct URL)"]
+    assert "synthetic-secret" not in repr((result, graph))

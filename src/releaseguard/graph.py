@@ -71,6 +71,19 @@ def build_graph(dependencies: Dependencies, max_nodes: int = 750) -> DependencyG
     truncated = False
     metadata_budget = max_nodes * 8
     state_budget = max_nodes * 4
+    queued = set()
+
+    def enqueue(name, extras):
+        nonlocal truncated
+        for extra in ("", *extras):
+            state = (name, extra)
+            if state in queued:
+                continue
+            if len(queued) >= state_budget:
+                truncated = True
+                return
+            queued.add(state)
+            queue.append(state)
 
     def connect(parent, name):
         nonlocal truncated
@@ -85,17 +98,13 @@ def build_graph(dependencies: Dependencies, max_nodes: int = 750) -> DependencyG
             continue
         declarations[item.name].append(item)
         if item.active and connect(ROOT, item.name):
-            queue.extend((item.name, extra) for extra in ("", *item.extras))
+            if item.direct_reference:
+                unresolved.add(f"{item.name} (direct URL)")
+            else:
+                enqueue(item.name, item.extras)
 
-    seen = set()
     while queue:
         name, extra = queue.popleft()
-        if (name, extra) in seen:
-            continue
-        if len(seen) >= state_budget:
-            truncated = True
-            break
-        seen.add((name, extra))
         dist = dependencies.installed.get(name)
         if not dist or not dist.version:
             unresolved.add(name)
@@ -124,7 +133,7 @@ def build_graph(dependencies: Dependencies, max_nodes: int = 750) -> DependencyG
                             unresolved.add(f"{name} → {child} (version mismatch)")
                     except InvalidVersion:
                         unresolved.add(f"{child} (invalid installed version)")
-                queue.extend((child, value) for value in ("", *sorted(request.extras)))
+                enqueue(child, sorted(request.extras))
 
     for name in declarations:
         if name in graph:
@@ -144,7 +153,14 @@ def build_graph(dependencies: Dependencies, max_nodes: int = 750) -> DependencyG
                 name=name,
                 direct=bool(items),
                 active=name in depths,
-                declared=tuple(sorted({item.specifier or "*" for item in items})),
+                declared=tuple(
+                    sorted(
+                        {
+                            ("Direct URL" if item.direct_reference else item.specifier or "*")
+                            for item in items
+                        }
+                    )
+                ),
                 installed=dist.version if dist else None,
                 resolved=None,
                 depth=depths.get(name),

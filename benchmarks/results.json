@@ -1,0 +1,85 @@
+{
+  "measured_at_utc": "2026-12-29T06:36:34+00:00",
+  "python": "3.12.3",
+  "audit_mode": "simulation",
+  "cases": [
+    {
+      "fixture": "healthy",
+      "scan_ms": 14.991,
+      "peak_process_mib": 44.45,
+      "report_ms": 2.124,
+      "filesystem_entries_examined": 9,
+      "supported_files_in_inventory": 5,
+      "declared_dependencies": 1,
+      "resolved_dependencies": 0,
+      "installed_versions_observed": 1,
+      "readiness": "Insufficient Evidence",
+      "findings": 0,
+      "expected_findings_by_rule": {},
+      "actual_findings_by_rule": {},
+      "matches_expected": true
+    },
+    {
+      "fixture": "broken",
+      "scan_ms": 3.93,
+      "peak_process_mib": 44.63,
+      "report_ms": 2.251,
+      "filesystem_entries_examined": 1,
+      "supported_files_in_inventory": 1,
+      "declared_dependencies": 0,
+      "resolved_dependencies": 0,
+      "installed_versions_observed": 0,
+      "readiness": "Blocked",
+      "findings": 12,
+      "expected_findings_by_rule": {
+        "CI_CHECK_MISSING": 4,
+        "DEP_INVALID": 1,
+        "HY_DEP_DOCS": 1,
+        "PKG_BUILD_SYSTEM": 1,
+        "PKG_DESCRIPTION": 1,
+        "PKG_NAME": 1,
+        "PKG_PYTHON": 1,
+        "PKG_README": 1,
+        "PKG_VERSION_PLACEHOLDER": 1
+      },
+      "actual_findings_by_rule": {
+        "CI_CHECK_MISSING": 4,
+        "DEP_INVALID": 1,
+        "HY_DEP_DOCS": 1,
+        "PKG_BUILD_SYSTEM": 1,
+        "PKG_DESCRIPTION": 1,
+        "PKG_NAME": 1,
+        "PKG_PYTHON": 1,
+        "PKG_README": 1,
+        "PKG_VERSION_PLACEHOLDER": 1
+      },
+      "matches_expected": true
+    },
+    {
+      "fixture": "simulated",
+      "scan_ms": 7.577,
+      "peak_process_mib": 44.57,
+      "report_ms": 1.825,
+      "filesystem_entries_examined": 3,
+      "supported_files_in_inventory": 3,
+      "declared_dependencies": 1,
+      "resolved_dependencies": 0,
+      "installed_versions_observed": 3,
+      "readiness": "Needs Attention",
+      "findings": 7,
+      "expected_findings_by_rule": {
+        "AUDIT_ADVISORY": 1,
+        "CI_CHECK_MISSING": 4,
+        "HY_CREDENTIAL": 1,
+        "PKG_DESCRIPTION": 1
+      },
+      "actual_findings_by_rule": {
+        "AUDIT_ADVISORY": 1,
+        "CI_CHECK_MISSING": 4,
+        "HY_CREDENTIAL": 1,
+        "PKG_DESCRIPTION": 1
+      },
+      "matches_expected": true
+    }
+  ]
+}

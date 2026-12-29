@@ -29,3 +29,21 @@ def test_simulation_remains_visible_in_exports(fixtures):
     assert "SIM-RG-001" in export_report(snapshot, "markdown")
     assert "(simulated)" in export_report(snapshot, "markdown")
     assert "synthetic-value" not in export_report(snapshot, "json")
+
+
+def test_readiness_requires_clean_evaluated_live_audit(fixtures, monkeypatch):
+    from releaseguard.audit import Audit
+
+    monkeypatch.setattr(
+        "releaseguard.scanner.audit_packages",
+        lambda *args, **kwargs: Audit(
+            "live", "no_known_findings", 1, 1, "Verified advisory coverage."
+        ),
+    )
+    snapshot = scan_repository(
+        fixtures / "healthy",
+        mode="live",
+        live_approved=True,
+        installed={"example-core": Installed("2.1")},
+    )
+    assert snapshot["readiness"]["state"] == "Ready based on evaluated checks"

@@ -36,3 +36,13 @@ def test_schema(tmp_path):
     with store.connect() as database:
         tables = database.execute("SELECT name FROM sqlite_master WHERE type='table'")
         assert {row[0] for row in tables} == {"repositories", "scans"}
+
+
+def test_excludes_nested_git_projects(tmp_path):
+    independent = tmp_path / "independent"
+    independent.mkdir()
+    (independent / ".git").mkdir()
+    (independent / "README.md").write_text("external project")
+    assert discover(tmp_path).files == {}
+    with pytest.raises(ValueError, match="nested repository"):
+        read_file(tmp_path, "independent/README.md")
