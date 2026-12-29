@@ -5,3 +5,4 @@
 - v0.3.0 — Build bounded dependency graphs and inventory exports
 - v0.4.0 — Validate packaging metadata and CI workflows statically
 - v0.5.0 — Add offline advisory simulation, optional live audit and redacted hygiene findings
+- v0.6.0 — Evaluate release readiness and export prioritized reports
