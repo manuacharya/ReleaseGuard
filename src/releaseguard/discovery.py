@@ -137,6 +137,10 @@ def _supported(relative: str, name: str) -> bool:
 
 
 def read_file(root: Path, relative: str, limit: int = 256 * 1024) -> str:
+    return read_bytes(root, relative, limit).decode("utf-8")
+
+
+def read_bytes(root: Path, relative: str, limit: int) -> bytes:
     path = PurePosixPath(relative)
     if path.is_absolute() or ".." in path.parts or not path.parts:
         raise ValueError("Expected a repository-relative file")
@@ -154,6 +158,6 @@ def read_file(root: Path, relative: str, limit: int = 256 * 1024) -> str:
             data = stream.read(limit + 1)
             if len(data) > limit:
                 raise ValueError("File exceeds the size limit")
-            return data.decode("utf-8")
+            return data
     finally:
         os.close(fd)

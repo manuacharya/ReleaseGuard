@@ -1,0 +1,1 @@
+releaseguard-fixture-risk==2.0
