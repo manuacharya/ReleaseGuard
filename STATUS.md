@@ -7,3 +7,4 @@
 - v0.5.0 — Add offline advisory simulation, optional live audit and redacted hygiene findings
 - v0.6.0 — Evaluate release readiness and export prioritized reports
 - v0.7.0 — Expose the scanner through a loopback API with snapshot history
+- v0.8.0 — Build the branded five-page dashboard with scan controls and report downloads

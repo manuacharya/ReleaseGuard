@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "releaseguard"
-version = "0.7.0"
+version = "0.8.0"
 description = "Read-only Python release readiness and dependency intelligence"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,6 +14,8 @@ dependencies = ["packaging>=24", "pydantic>=2.7", "networkx>=3.3", "PyYAML>=6.0"
 releaseguard = "releaseguard.cli:main"
 
 [project.optional-dependencies]
+ui = ["streamlit>=1.50", "plotly>=6"]
+audit = ["pip-audit>=2.9"]
 dev = ["pytest>=8", "ruff>=0.9", "httpx>=0.27"]
 
 [tool.pytest.ini_options]
@@ -30,3 +32,6 @@ where = ["src"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B"]
+
+[tool.setuptools.data-files]
+"share/releaseguard/assets" = ["assets/logo.svg", "assets/logo-icon.svg"]
